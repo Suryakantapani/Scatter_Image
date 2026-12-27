@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>codescribe: your photo in your words</title>
+<meta name="claude:search" content="A typography portrait maker: add a photo, type a word or phrase, and the picture is rebuilt from that text in colour or black and white on a colourful page, keeping the photo’s background. Set the letter size, scatter the letters, and save the result as an image.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+</head>
+<body>
+<main>
+<section>
+<h1>Your photo, written in your words</h1>
+<p>Add a photo, type anything, and watch the face appear in that text. Your photo stays on your device.</p>
+<label class="pick">Choose a photo<input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label for="text">What should it say?</label>
+<input id="text" type="text" maxlength="42" value="SURYAKANTA">
+<label for="mode">Portrait colours</label>
+<select id="mode"><option value="bw">Black and white</option><option value="color">Colour</option></select>
+<label for="size">Letter size <span id="sizev">9</span></label>
+<input id="size" type="range" min="6" max="18" value="9">
+<div class="row"><button id="scatter" aria-pressed="false">Scatter</button><button id="save" hidden>Save picture</button></div>
+<p id="msg" role="status">This is a sample. Choose your own photo to replace it.</p>
+</section>
+<div id="stage"><canvas id="cv" aria-label="Portrait made of your text"></canvas></div>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

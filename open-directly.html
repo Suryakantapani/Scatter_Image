@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>codescribe: your photo in your words</title>
+<meta name="claude:search" content="A typography portrait maker: add a photo, type a word or phrase, and the picture is rebuilt from that text in colour or black and white on a colourful page, keeping the photo’s background. Set the letter size, scatter the letters, and save the result as an image.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff1f5;--ink:#241247;--card:#fff;--line:#e6cfe0;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1040;--ink:#fff3fb;--card:#2a1a5e;--line:#4a3590;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1040;--ink:#fff3fb;--card:#2a1a5e;--line:#4a3590;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:24px 16px;display:grid;gap:24px;grid-template-columns:340px minmax(0,1fr);align-items:start}
+@media (max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:2.5rem;line-height:1;margin:0 0 8px;font-weight:800}
+p{margin:0 0 16px}
+label{display:block;font-weight:800;margin:16px 0 6px}
+button,.pick,input[type=text],select{font:inherit;color:inherit;width:100%;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card)}
+button,.pick{cursor:pointer;font-weight:800;text-align:center}
+.pick{margin:0;background:#ff4f87;border-color:#ff4f87;color:#1b0724}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+input[type=range]{width:100%;accent-color:#ff4f87}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+#scatter{background:#22d3c5;border-color:#22d3c5;color:#062a2a}
+#save{background:#ffb627;border-color:#ffb627;color:#321f00}
+:focus-visible,.pick:focus-within{outline:3px solid #22d3c5;outline-offset:2px}
+#stage{background:#000;border-radius:18px;padding:10px;border:3px solid #ff4f87;text-align:center}
+canvas{max-width:100%;max-height:85vh;display:block;margin:auto;touch-action:pan-y}
+#msg{min-height:1.4em;margin:12px 0 0}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>Your photo, written in your words</h1>
+<p>Add a photo, type anything, and watch the face appear in that text. Your photo stays on your device.</p>
+<label class="pick">Choose a photo<input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label for="text">What should it say?</label>
+<input id="text" type="text" maxlength="42" value="SURYAKANTA">
+<label for="mode">Portrait colours</label>
+<select id="mode"><option value="bw">Black and white</option><option value="color">Colour</option></select>
+<label for="size">Letter size <span id="sizev">9</span></label>
+<input id="size" type="range" min="6" max="18" value="9">
+<div class="row"><button id="scatter" aria-pressed="false">Scatter</button><button id="save" hidden>Save picture</button></div>
+<p id="msg" role="status">This is a sample. Choose your own photo to replace it.</p>
+</section>
+<div id="stage"><canvas id="cv" aria-label="Portrait made of your text"></canvas></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d');
+const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+let img=sample(),art,tiles=[],amount=0,goal=0,mx=-999,my=-999,raf=0,timer;
+
+function sample(){
+  const c=make(600,750),g=c.getContext('2d');
+  const oval=(x,y,a,b,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()};
+  const bg=g.createLinearGradient(0,0,600,750);bg.addColorStop(0,'#2b6cff');bg.addColorStop(1,'#a02c9c');g.fillStyle=bg;g.fillRect(0,0,600,750);
+  oval(300,330,230,270,'#3a1c14');oval(300,760,260,200,'#ff5c8a');oval(300,520,70,100,'#d89270');
+  const s=g.createRadialGradient(260,280,30,300,340,230);s.addColorStop(0,'#ffe0c2');s.addColorStop(1,'#c67c5c');oval(300,345,160,205,s);
+  oval(300,180,170,80,'#3a1c14');
+  for(const x of[235,365]){oval(x,315,34,17,'#fff');oval(x,316,15,15,'#2a1208');oval(x,285,45,8,'#4a2216')}
+  oval(300,400,20,10,'#b56a4e');oval(300,465,55,18,'#b8324f');oval(300,462,42,5,'#fff');
+  return c;
+}
+
+function render(){
+  const H=Math.min(1400,Math.round(900*img.height/img.width)),w=Math.min(900,Math.round(H*img.width/img.height));cv.width=w;cv.height=H;art=make(w,H);const a=art.getContext('2d');
+  // 1. write rows of the exact text
+  const size=+$('size').value,phrase=($('text').value.trim()||'codescribe')+' ';
+  a.font=`800 ${size}px "Bricolage Grotesque",sans-serif`;a.textBaseline='top';a.fillStyle='#fff';
+  const step=a.measureText(phrase).width,line=phrase.repeat(Math.ceil(w/step)+2);
+  for(let y=0,i=0;y<H;y+=size*.95,i++)a.fillText(line,-((i*step*.37)%step),y);
+  // 2. grey photo, full photo
+  const p=make(w,H),g=p.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,H);
+  const d=g.getImageData(0,0,w,H),px=d.data,hist=Array(256).fill(0);let total=0;
+  const lum=i=>Math.round(.299*px[i]+.587*px[i+1]+.114*px[i+2]);
+  for(let i=0;i<px.length;i+=4)if(px[i+3]){hist[lum(i)]++;total++}
+  const edge=from=>{let n=0,v=from;while(v>=0&&v<=255&&n<total*.02){n+=hist[v];v+=from?-1:1}return v};
+  const lo=edge(0),span=Math.max(40,edge(255)-lo);
+  for(let i=0;i<px.length;i+=4){
+    const t=Math.min(1,Math.max(0,(lum(i)-lo)/span));
+    if($('mode').value==='color'){const L=lum(i),v=30+t*255,k=Math.min(3,v/Math.max(L,1));for(let j=0;j<3;j++)px[i+j]=v+(px[i+j]-L)*1.3*k}
+    else px[i]=px[i+1]=px[i+2]=t*255;
+  }
+  g.putImageData(d,0,0);
+  // 3. keep tone only where there are letters
+  a.globalCompositeOperation='source-in';a.drawImage(p,0,0);
+  // 4. cut into small pieces for movement
+  tiles=[];const tw=size*2,th=size*.95*2;
+  for(let y=0;y<H;y+=th)for(let x=0;x<w;x+=tw)
+    tiles.push({x,y,w:Math.min(tw,w-x),h:Math.min(th,H-y),dx:(Math.random()-.5)*w*.8,dy:(Math.random()-.5)*H*.8});
+  draw();
+}
+
+function draw(){
+  raf=0;
+  amount=matchMedia('(prefers-reduced-motion:reduce)').matches?goal:amount+(goal-amount)*.09;
+  if(Math.abs(goal-amount)<.002)amount=goal;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  if(!amount&&mx<-900)ctx.drawImage(art,0,0);
+  else for(const t of tiles){
+    let x=t.x+t.dx*amount,y=t.y+t.dy*amount;
+    const ax=x-mx,ay=y-my,dist=Math.hypot(ax,ay);
+    if(dist<90){const f=(90-dist)*.5/(dist||1);x+=ax*f;y+=ay*f}
+    ctx.drawImage(art,t.x,t.y,t.w,t.h,x,y,t.w,t.h);
+  }
+  if(amount!==goal)kick();
+}
+function kick(){if(!raf)raf=requestAnimationFrame(draw)}
+
+function load(f){
+  if(!f)return;
+  const i=new Image(),u=URL.createObjectURL(f);
+  i.onload=()=>{img=i;render();URL.revokeObjectURL(u);$('msg').textContent='Done. Move over the portrait to push the letters.'};
+  i.onerror=()=>{$('msg').textContent='That file could not be opened. Try a JPG, PNG or WEBP.'};
+  i.src=u;
+}
+$('file').onchange=e=>load(e.target.files[0]);
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files[0])});
+for(const id of['text','size','mode'])$(id).addEventListener('input',()=>{$('sizev').textContent=$('size').value;clearTimeout(timer);timer=setTimeout(()=>{timer=0;render()},150)});
+cv.onpointermove=cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width;mx=(e.clientX-r.left)*k;my=(e.clientY-r.top)*k;kick()};
+cv.onpointerleave=cv.onpointercancel=()=>{mx=my=-999;kick()};
+$('scatter').onclick=e=>{goal=goal?0:1;e.target.textContent=goal?'Rebuild':'Scatter';e.target.setAttribute('aria-pressed',!!goal);kick()};
+
+(async()=>{
+  const dl=(await window.claude?.use?.('downloads'))??{save:async({filename,data})=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }};
+  $('save').hidden=false;
+  $('save').onclick=()=>{
+    const c=make(cv.width,cv.height),g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(art,0,0);
+    c.toBlob(async b=>{try{await dl.save({filename:'codescribe-portrait.png',data:b});$('msg').textContent='Picture saved.'}catch{$('msg').textContent='The picture was not saved. Press Save picture to try again.'}});
+  };
+})();
+render();
+document.fonts.load('800 12px "Bricolage Grotesque"').then(render,()=>{});
+</script>
+</body>
+</html>
