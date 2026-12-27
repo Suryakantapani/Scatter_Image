@@ -1,0 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[context.deploy-preview]
+  # The Netlify CLI can build a preview in a checkout with no installed packages.
+  command = "(test -x node_modules/.bin/vite || npm ci --include=dev) && npm run build"
